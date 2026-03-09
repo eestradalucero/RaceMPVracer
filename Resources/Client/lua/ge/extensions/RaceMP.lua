@@ -21,6 +21,7 @@ local prefabObj
 
 local checkpointCount
 local lapCount
+local allowReset = true
 
 local logTag = "RaceMP"
 
@@ -41,6 +42,10 @@ local function configRace(data)
     end
 
     data = jsonDecode(data)
+
+    if data["allowReset"] ~= nil then
+        allowReset = data["allowReset"]
+    end
 
     if data["track"] then
 
@@ -152,7 +157,7 @@ end
 
 local function onVehicleResetted(gameVehicleID)
     if MPVehicleGE.isOwn(gameVehicleID) then
-        if lapActive then
+        if not allowReset and lapActive then
             guihooks.trigger('toastrMsg', {type="error", title = "Time Forfeit!", msg = "You may continue but checkpoints are not active for this lap!", config = {timeOut = 2500 }})
             lapActive = false
         end

@@ -1,10 +1,11 @@
 -- RaceMP (Server)
 
-local settings = {}
+local settings = { ["allowReset"] = true }
 --[[
     settings["lapCount"]
-    settings["track"]   
+    settings["track"]
     settings["raceName"]
+    settings["allowReset"]
 ]]
 
 local players = {}
@@ -195,6 +196,17 @@ function onChatMessage(senderID, name, message)
         --print(send)
         MP.TriggerClientEvent(-1, "ConfigRace", send)
 
+        return 1
+    elseif string.find(message, "/allowReset") then
+        local value = string.match(message, "/allowReset=(%w+)")
+        if value == "true" then
+            settings["allowReset"] = true
+        elseif value == "false" then
+            settings["allowReset"] = false
+        end
+        local send = Util.JsonEncode(settings)
+        MP.TriggerClientEvent(-1, "ConfigRace", send)
+        MP.SendChatMessage(-1, "Reset forfeit: " .. tostring(not settings["allowReset"]))
         return 1
     end
 end
