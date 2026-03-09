@@ -13,6 +13,9 @@ local windowOpen = im.BoolPtr(true)
 local ffi = require('ffi')
 
 local statisitcs = {} -- name(str) : {name=str, position=number, number=lap (time and splits)}
+local raceConfigured = false
+local hasTrack = false
+local hasRaceName = false
 
 local function dump(o)
     if type(o) == 'table' then
@@ -55,6 +58,9 @@ local function configRace(data)
 
     data = jsonDecode(data)
     raceName = data['raceName'] or raceName
+    if data['track'] then hasTrack = true end
+    if data['raceName'] then hasRaceName = true end
+    raceConfigured = hasTrack and hasRaceName
 end
 
 --[[
@@ -162,7 +168,7 @@ end
 
 local function onUpdate(dt)
     if worldReadyState == 2 then
-        if windowOpen[0] == true then
+        if windowOpen[0] == true and raceConfigured then
             --do return end
             drawRaceboard()
         end

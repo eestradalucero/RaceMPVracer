@@ -49,7 +49,11 @@ local function configRace(data)
 
     if data["track"] then
 
-        if prefabActive then removePrefab(prefabName) end -- Removes existing prefab
+        if prefabActive then
+            log('D', logTag, "Removing prefab: " .. tostring(prefabName))
+            removePrefab(prefabName)
+            log('D', logTag, "Removed prefab: " .. tostring(prefabName))
+        end
 
         prefabActive = true
         prefabPath   = "levels/" .. core_levels.getLevelName(getMissionFilename()) .. "/multiplayer/" .. data["track"] .. ".prefab.json"
