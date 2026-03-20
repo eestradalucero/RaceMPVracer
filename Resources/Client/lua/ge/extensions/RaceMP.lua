@@ -1,6 +1,7 @@
 -- RaceMP (Client) by Dudekahedron and Funky7Monkey 2023
 
 local M = {}
+local utils = require("ge/extensions/raceMP/utils")
 
 local lapActive = false
 local penalty   = 0
@@ -27,15 +28,14 @@ local logTag = "RaceMP"
 
 local timer = 0
 
-local function listRaces(_)
-    --log('D', logTag, "Listing races")
+local function onListRaces(_)
     local multiplayerFiles = FS:findFiles('/levels/'.. core_levels.getLevelName(getMissionFilename()) ..'/multiplayer/', '*.json', -1, true, false)
     for _, racePath in pairs(multiplayerFiles) do
         guihooks.trigger('toastrMsg', {type="warning", title = "The tracks are:", msg = string.gsub(racePath, "(.*/)(.*)", "%2"):sub(1, -13), config = {timeOut = 10000 }})
     end
 end
 
-local function configRace(data)
+local function onConfigRace(data)
     log('D', logTag, data)
     if data == "null" then
         return
@@ -61,8 +61,11 @@ local function configRace(data)
         prefabObj    = spawnPrefab(prefabName, prefabPath, '0 0 0', '0 0 1', '1 1 1')
 
         checkpointCount = 0
-        for _,name in pairs(scenetree.findClassObjects('BeamNGTrigger')) do
-            if string.find(name,"lapSplit") then checkpointCount = checkpointCount + 1 end
+        local prefabContent = readFile(prefabPath)
+        if prefabContent then
+            for _ in prefabContent:gmatch('"lapSplit%d') do
+                checkpointCount = checkpointCount + 1
+            end
         end
         log('D', logTag, "checkpointCount:"..checkpointCount)
     end
@@ -75,22 +78,6 @@ local function configRace(data)
     if lapCount then
         guihooks.trigger('toastrMsg', {type="error", title = "Lap Count", msg = lapCount .. " laps", config = {timeOut = 2500 }})
     end
-end
-
-local function tableLength(t)
-    local counter = 0
-    for k,v in pairs(t) do
-        counter = counter + 1
-    end
-    return counter
-end
-
-local function prettyTime(seconds)
-    local thousandths = seconds * 1000
-    local mm = math.floor((thousandths / (60 * 1000))) % 60
-    local ss = math.floor(thousandths / 1000) % 60
-    local ms = math.floor(thousandths % 1000)
-    return string.format("%02d:%02d.%d", mm, ss, ms)
 end
 
 local function onLapStart()
@@ -117,7 +104,7 @@ local function onLapSplit(triggerName)
         verifySplits[triggerName] = 1
         splitTime = timer
         lapSplit = splitTime - lapStart
-        local prettySplitTime = prettyTime(lapSplit)
+        local prettySplitTime = utils.prettyTime(lapSplit)
         currentSplits[triggerName] = lapSplit
         guihooks.trigger('toastrMsg', {type="info", title = prettySplitTime, msg = triggerName .. " (" .. splitTimeID .. "/" .. checkpointCount .. ")", config = {timeOut = 5000 } })
         local data = jsonEncode( { ["triggerName"] = triggerName, ["lapSplit"] = lapSplit, ['penalty'] = penalty } )
@@ -130,8 +117,8 @@ local function onLapStop()
     if not lapActive then
         verifySplits = {}
     else
-        local missedCheckpoints = checkpointCount - tableLength(verifySplits)
-        log('D', logTag, "Missed: " .. missedCheckpoints .. " Count: " .. tableLength(verifySplits))
+        local missedCheckpoints = checkpointCount - utils.tableLength(verifySplits)
+        log('D', logTag, "Missed: " .. missedCheckpoints .. " Count: " .. utils.tableLength(verifySplits))
         if missedCheckpoints ~= 0 then
             guihooks.trigger('toastrMsg', {type="error", title = "Lap Incomplete!", msg = "You must pass through all checkpoints to log an official time!", config = {timeOut = 2500 }})
             penalty = penalty + 1
@@ -141,7 +128,7 @@ local function onLapStop()
         checkpointTimes.startStop = lapTime
         checkpointTimes.stopTimeStamp = os.time()
         verifySplits = {}
-        local prettyLapTime = prettyTime(lapTime)
+        local prettyLapTime = utils.prettyTime(lapTime)
         guihooks.trigger('toastrMsg', {type="info", title = "Great Lap!", msg = "Your Lap Time was: " .. prettyLapTime, config = {timeOut = 5000 }})
         lapActive = false
         local data = jsonEncode( { ["lapTime"] = lapTime, ["currentSplits"] = currentSplits, ['penalty'] = penalty } )
@@ -198,8 +185,7 @@ local function onBeamNGTrigger(data)
     end
 end
 
-
-local function messageReceived(data)
+local function onMessageReceived(data)
     log('D', logTag, data)
     if data == "null" then
         return
@@ -242,18 +228,16 @@ local function onUpdate(dt)
     core_environment.setGravity(-9.81)
 end
 
-AddEventHandler("RaceMPMessage", messageReceived)
-
-AddEventHandler("ConfigRace", configRace)
-AddEventHandler("ListRaces", listRaces)
+AddEventHandler("RaceMPMessage", onMessageReceived)
+AddEventHandler("ConfigRace",    onConfigRace)
+AddEventHandler("ListRaces",     onListRaces)
 
 M.onVehicleResetted = onVehicleResetted
 
-M.onUpdate = onUpdate
-M.onWorldReadyState = onWorldReadyState
-M.onExtensionLoaded = onExtensionLoaded
+M.onUpdate           = onUpdate
+M.onWorldReadyState  = onWorldReadyState
+M.onExtensionLoaded  = onExtensionLoaded
 M.onExtensionUnloaded = onExtensionUnloaded
-
-M.onBeamNGTrigger = onBeamNGTrigger
+M.onBeamNGTrigger    = onBeamNGTrigger
 
 return M
